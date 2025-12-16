@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Patience & Color Vision Assessment</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root{
+ --bg:#393131;--panel:#3f454d;--border:#3c529c;
+ --text:#f8fafc;--muted:#94a3b8;--accent:#6366f1;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ background:radial-gradient(circle at top,#eceef0,#dbdcdf);
+ color:var(--text);font-family:system-ui;
+ min-height:100vh;display:flex;align-items:center;justify-content:center;
+}
+.app{
+ max-width:960px;width:100%;
+ background:var(--panel);padding:22px;
+ border-radius:22px;border:1px solid var(--border);
+}
+h1{font-size:1.5rem}
+.sub{color:var(--muted);font-size:.9rem}
+.controls{display:flex;gap:10px;margin:14px 0}
+button,select{
+ background:#020617;color:var(--text);
+ border:1px solid var(--border);
+ border-radius:999px;padding:8px 16px;cursor:pointer;
+}
+.primary{background:linear-gradient(135deg,#6366f1,#4338ca);border:none}
+.status{
+ display:grid;grid-template-columns:repeat(4,1fr);
+ gap:10px;background:#020617;padding:12px;
+ border-radius:14px;margin-bottom:14px;
+}
+.stat{font-size:.8rem;color:var(--muted)}
+.stat span{display:block;color:var(--text);font-weight:600}
+.game{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.board,.side{
+ background:#020617;padding:14px;border-radius:16px;
+ border:1px dashed #334155;
+}
+.grid{
+ display:grid;grid-template-columns:repeat(4,1fr);
+ gap:14px;margin-top:10px;
+}
+.circle{
+ aspect-ratio:1;border-radius:50%;border:none;
+ cursor:pointer;
+}
+.overlay{
+ position:absolute;inset:0;background:rgba(2,6,23,.94);
+ display:none;align-items:center;justify-content:center;
+}
+.overlay.show{display:flex}
+.card{
+ background:#020617;border:1px solid var(--border);
+ padding:20px;border-radius:18px;
+ max-width:560px;width:100%;
+}
+.big{font-size:1.6rem;font-weight:700}
+ul{padding-left:18px}
+li{color:var(--muted);margin-bottom:6px}
+.center{text-align:center}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<h1>Cognitive Assessment Tool</h1>
+<div class="sub">Patience Measurement & Color Vision Screening</div>
+
+<div class="controls">
+ <select id="durationSelect">
+  <option value="180">3 Minutes</option>
+  <option value="300">5 Minutes</option>
+ </select>
+ <button id="startBtn" class="primary">Start Assessment</button>
+</div>
+
+<div class="status">
+ <div class="stat">Time<span id="time">3:00</span></div>
+ <div class="stat">Score<span id="score">0</span></div>
+ <div class="stat">Best Streak<span id="best">0</span></div>
+ <div class="stat">Status<span id="state">Idle</span></div>
+</div>
+
+<div class="game">
+ <div class="board">
+  <div class="sub">Target Color</div>
+  <div class="sub"><strong id="targetName">—</strong></div>
+  <div id="grid" class="grid"></div>
+ </div>
+ <div class="side">
+  <div class="sub">Live Score</div>
+  <div class="big" id="liveScore">0</div>
+  <div class="sub">Slow & accurate responses are preferred</div>
+ </div>
+</div>
+
+<div id="overlay" class="overlay">
+ <div class="card">
+  <h2 class="center">Assessment Report</h2>
+
+  <div class="center big" id="patienceScore"></div>
+  <div class="center sub" id="patienceLevel"></div>
+
+  <h3>Patience Guidance</h3>
+  <ul id="patienceAdvice"></ul>
+
+  <h3>Color Vision Result</h3>
+  <ul id="colorResult"></ul>
+
+  <h3>Color Vision Grading Chart</h3>
+  <ul>
+   <li>90–100% → Normal Color Vision</li>
+   <li>75–89% → Mild Color Confusion</li>
+   <li>50–74% → Possible Color Deficiency</li>
+   <li>&lt; 50% → High Risk (Clinical Test Recommended)</li>
+  </ul>
+
+  <div class="center">
+   <button onclick="location.reload()">Run Again</button>
+  </div>
+ </div>
+</div>
+
+</div>
+
+<script>
+/* ---------- DATA ---------- */
+const COLORS=[
+ {name:"Blue",value:"#3b82f6"},
+ {name:"Purple",value:"#8b5cf6"},
+ {name:"Green",value:"#22c55e"},
+ {name:"Yellow",value:"#eab308"},
+ {name:"Red",value:"#ef4444"}
+];
+
+/* ---------- STATE ---------- */
+let totalTime=180,timeLeft=180,timer=null;
+let score=0,streak=0,bestStreak=0,wrongClicks=0;
+let attempts=0,correct=0;
+let running=false,target=null;
+
+/* ---------- HELPERS ---------- */
+function formatTime(s){
+ return Math.floor(s/60)+":"+(s%60<10?"0":"")+s%60;
+}
+
+/* ---------- UI EVENTS ---------- */
+durationSelect.onchange=()=>{
+ totalTime=timeLeft=parseInt(durationSelect.value);
+ time.textContent=formatTime(timeLeft);
+};
+
+startBtn.onclick=()=>{
+ if(running)return;
+ running=true;
+ state.textContent="Running";
+ timer=setInterval(()=>{
+  timeLeft--;
+  time.textContent=formatTime(timeLeft);
+  if(timeLeft<=0)finish();
+ },1000);
+ nextRound();
+};
+
+/* ---------- GAME LOGIC ---------- */
+function nextRound(){
+ if(!running)return;
+ grid.innerHTML="";
+ target=COLORS[Math.floor(Math.random()*COLORS.length)];
+ targetName.textContent=target.name;
+
+ let pool=[];
+ for(let i=0;i<3;i++) pool.push(target.value);
+ while(pool.length<12){
+  pool.push(COLORS[Math.floor(Math.random()*COLORS.length)].value);
+ }
+ pool.sort(()=>Math.random()-0.5);
+
+ pool.forEach(color=>{
+  const btn=document.createElement("button");
+  btn.className="circle";
+  btn.style.background=color;
+  btn.onclick=()=>{
+   if(!running)return;
+   attempts++;
+   if(color===target.value){
+    correct++;
+    score+=10;
+    streak++;
+    bestStreak=Math.max(bestStreak,streak);
+   }else{
+    streak=0;
+    wrongClicks++;
+   }
+   scoreDisplay();
+   setTimeout(nextRound,600);
+  };
+  grid.appendChild(btn);
+ });
+}
+
+function scoreDisplay(){
+ scoreEl.textContent=score;
+ liveScore.textContent=score;
+ bestEl.textContent=bestStreak;
+}
+
+/* ---------- END & REPORT ---------- */
+function patienceScore(){
+ return Math.max(0,Math.min(100,40+Math.min(bestStreak*2,40)-Math.min(wrongClicks,20)));
+}
+
+function finish(){
+ clearInterval(timer);
+ running=false;
+
+ const p=patienceScore();
+ patienceScoreEl.textContent=`Patience Score: ${p}/100`;
+
+ let level="",advice=[];
+ if(p<50){level="Low Patience";advice=["Reduce multitasking","Practice breathing","Short focus blocks"]}
+ else if(p<75){level="Moderate Patience";advice=["Extend focus duration","Delay impulses"]}
+ else{level="High Patience";advice=["Maintain discipline","Avoid overstimulation"]}
+
+ patienceLevel.textContent=level;
+ patienceAdvice.innerHTML=advice.map(a=>`<li>${a}</li>`).join("");
+
+ const accuracy=Math.round((correct/(attempts||1))*100);
+ colorResult.innerHTML=`
+  <li>Total Attempts: ${attempts}</li>
+  <li>Correct Selections: ${correct}</li>
+  <li>Accuracy: ${accuracy}%</li>
+  <li>Status: ${
+    accuracy>=90?"Normal Color Vision":
+    accuracy>=75?"Mild Color Confusion":
+    accuracy>=50?"Possible Color Deficiency":
+    "High Risk – Clinical Test Recommended"
+  }</li>
+  <li><em>Screening only — not a medical diagnosis.</em></li>
+ `;
+ overlay.classList.add("show");
+}
+
+/* ---------- DOM FIXES ---------- */
+const scoreEl=document.getElementById("score");
+const bestEl=document.getElementById("best");
+const patienceScoreEl=document.getElementById("patienceScore");
+</script>
+
+</body>
+</html>
